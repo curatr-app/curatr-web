@@ -44,6 +44,9 @@
   var type = params.get('type') || (query.get('token_hash') ? (query.get('type') === 'recovery' ? 'recovery' : 'signup') : null);
   var failed = !!params.get('error');
   var target = query.get('token_hash') ? 'https://curatr.food/app.html' + location.search : 'curatr://reset-password' + hash;
+  // Link zu einem Ort (aus einer Nachricht): die App öffnet den Ort; ohne App bleibt diese Seite stehen
+  var place = query.get('place');
+  if (place && /^[0-9a-f-]{36}$/i.test(place)) target = 'curatr://place/' + place;
   document.getElementById('open').href = target;
 
   function set(de, deText, en, enText) {
@@ -62,6 +65,10 @@
   } else if (type === 'recovery') {
     set('Neues Passwort', 'Die App öffnet sich gleich, dort legst du dein neues Passwort fest.',
         'New password', 'The app opens in a moment, where you set your new password.');
+  }
+  if (place && !failed) {
+    set('Ort in curatr öffnen', 'Die App öffnet sich gleich mit dem Ort. Wenn nichts passiert, tippe auf den Knopf. curatr noch nicht installiert? Frag deine Freundin oder deinen Freund nach dem Einladungslink.',
+        'Open place in curatr', 'The app opens in a moment with the place. If nothing happens, tap the button. Not installed yet? Ask your friend for the invite link.');
   }
   // with a token the link is the app link itself; opening it again here would only loop
   if (!failed && !query.get('token_hash')) setTimeout(function () { location.href = target; }, 300);
