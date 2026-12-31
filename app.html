@@ -14,7 +14,7 @@
   main { max-width: 440px; margin: 0 auto; padding: 64px 24px; text-align: center; }
   h1 { font-size: 26px; margin: 0 0 8px; }
   p { margin: 0 0 12px; color: var(--text-secondary); }
-  .button { display: inline-block; margin: 20px 0 8px; padding: 14px 28px; border-radius: 10px; background: #173C6B; color: #fff; text-decoration: none; font-weight: 600; }
+  .button { border: 0; font: inherit; cursor: pointer; display: inline-block; margin: 20px 0 8px; padding: 14px 28px; border-radius: 10px; background: #173C6B; color: #fff; text-decoration: none; font-weight: 600; }
   .en { margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--border); }
   .hidden { display: none; }
 </style>
@@ -23,6 +23,7 @@
 <main>
   <h1 id="title-de">Weiter in der App</h1>
   <p id="text-de">Die App öffnet sich gleich. Wenn nichts passiert, tippe auf den Knopf.</p>
+  <button type="button" class="button hidden" id="confirm">E-Mail bestätigen / Confirm email</button><br>
   <a class="button" id="open" href="curatr://reset-password">curatr öffnen</a>
   <p>Auf dem Computer? Öffne curatr auf deinem Handy und melde dich an.</p>
 
@@ -70,6 +71,35 @@
     set('Ort in curatr öffnen', 'Die App öffnet sich gleich mit dem Ort. Wenn nichts passiert, tippe auf den Knopf. curatr noch nicht installiert? Frag deine Freundin oder deinen Freund nach dem Einladungslink.',
         'Open place in curatr', 'The app opens in a moment with the place. If nothing happens, tap the button. Not installed yet? Ask your friend for the invite link.');
   }
+  // Confirming the address also works without the app (computer): only on a tap, so that mail scanners which open
+  // the link cannot use up the one-time code. The public key below is the same one the app ships with.
+  function offerConfirm(tokenHash) {
+    var button = document.getElementById('confirm');
+    button.classList.remove('hidden');
+    button.onclick = function () {
+      button.disabled = true;
+      fetch('https://segbfegxhohbahsoajov.supabase.co/auth/v1/verify', {
+        method: 'POST',
+        headers: { apikey: 'sb_publishable_KrOFH1cisGYMLIgTlAjuvQ_S3mvhUug', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'email', token_hash: tokenHash })
+      }).then(function (res) {
+        if (!res.ok && res.status >= 500) throw new Error('server');
+        button.classList.add('hidden');
+        document.getElementById('open').classList.add('hidden');
+        if (res.ok) {
+          set('E-Mail bestätigt', 'Danke! Geh zurück zu curatr und tippe auf „Ich habe bestätigt“, oder melde dich an.',
+              'Email confirmed', 'Thank you! Go back to curatr and tap “I have confirmed”, or log in.');
+        } else {
+          set('Der Link geht nicht mehr', 'Er wurde schon benutzt oder ist abgelaufen. Versuche dich in curatr anzumelden, dort kannst du auch eine neue Mail anfordern.',
+              'This link no longer works', 'It was already used or has expired. Try to log in to curatr, you can also ask for a new email there.');
+        }
+      }).catch(function () {
+        button.disabled = false;
+        set('Das hat nicht geklappt', 'Bitte prüfe deine Internetverbindung und tippe nochmal auf den Knopf.',
+            'That did not work', 'Please check your connection and tap the button again.');
+      });
+    };
+  }
   // with a token the link is the app link itself; opening it again here would only loop
   if (!failed && !query.get('token_hash')) setTimeout(function () { location.href = target; }, 300);
   if (query.get('token_hash')) {
@@ -86,6 +116,13 @@
       document.getElementById('open').textContent = 'curatr öffnen / Open curatr';
       document.getElementById('open').href = intent;
       setTimeout(function () { location.href = intent; }, 300);
+    }
+    if (query.get('type') === 'email') {
+      if (!/Android/i.test(navigator.userAgent)) {
+        set('E-Mail bestätigen', 'Tippe auf den Knopf. Danach geht es in curatr weiter.',
+            'Confirm your email', 'Tap the button. Then continue in curatr.');
+      }
+      offerConfirm(query.get('token_hash'));
     }
   }
 </script>
